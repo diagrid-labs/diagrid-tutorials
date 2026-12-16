@@ -1,4 +1,4 @@
-module github.com/diagridio/catalyst-tutorials/workflow-access-policies/checkout
+module github.com/diagrid-labs/diagrid-tutorials/workflow-access-policies/checkout
 
 go 1.26.10
 

@@ -1,2 +1,2 @@
-# catalyst-tutorials
-Tutorials that are referred to in the Catalyst Docs
+# diagrid-tutorials
+Tutorials that are referred to in the Diagrid docs
