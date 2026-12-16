@@ -1,5 +1,5 @@
 // invoice-approver: an invoice approval agent that runs as a durable,
-// verifiable Dapr Workflow on Diagrid Catalyst (go-ai + LangChainGo).
+// verifiable Dapr Workflow on Diagrid (go-ai + LangChainGo).
 //
 // One node per business step so each one lands in the signed history:
 //

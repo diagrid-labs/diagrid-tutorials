@@ -1,6 +1,6 @@
-# Run on Diagrid Catalyst:
+# Run on Diagrid:
 #   go build -o bin/ ./...
-#   diagrid dev run -f catalyst.yaml --project demo-wf-acl --skip-managed-pubsub --skip-managed-kv
+#   diagrid dev run -f dev-checkout.yaml --project demo-wf-acl --skip-managed-pubsub --skip-managed-kv
 version: 1
 common:
   logLevel: info

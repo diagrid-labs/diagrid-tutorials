@@ -1,24 +1,24 @@
 # invoice-approver: Verifiable Execution You Can Tamper With Yourself
 
-A small invoice-approval agent that runs as a durable, verifiable Dapr Workflow on [Diagrid Catalyst](https://www.diagrid.io/catalyst). Every step is signed as it happens, so the run leaves a record you can hand to an auditor and prove was not altered.
+A small invoice-approval agent that runs as a durable, verifiable Dapr Workflow on [Diagrid](https://www.diagrid.io/platform). Every step is signed as it happens, so the run leaves a record you can hand to an auditor and prove was not altered.
 
-In this tutorial you run the agent with your own Postgres database as the workflow store, edit a row in that database directly, and then see how Catalyst detects the change in the web console and from the command line.
+In this tutorial you run the agent with your own Postgres database as the workflow store, edit a row in that database directly, and then see how Diagrid detects the change in the Diagrid Console and from the command line.
 
 - **The agent** (`main.go`) runs `get_invoice -> check_vendor -> check_policy -> decide -> release_payment | hold_payment`. Each step is its own activity, so each one shows up in the signed history. The vendor and policy checks are plain Go. The model only writes the decision text. Whether payment is released depends on the check results, not on the model.
 - **The tamper script** (`tamper_history.py`) edits the signed history in your Postgres database and changes a flagged vendor to cleared.
 
 ## The Plan
 
-1. Create a Catalyst project with history signing enabled. Signing can only be set when the project is created.
-2. Point Catalyst at your own Postgres database as the workflow store.
-3. Run the agent once on a flagged, over-limit invoice. It ends HELD, with every step signed. Check the green badge in the Catalyst web console and export the signed receipt while the history is still intact.
+1. Create a Diagrid project with history signing enabled. Signing can only be set when the project is created.
+2. Point Diagrid at your own Postgres database as the workflow store.
+3. Run the agent once on a flagged, over-limit invoice. It ends HELD, with every step signed. Check the green badge in the Diagrid Console and export the signed receipt while the history is still intact.
 4. Edit one row in your database directly, changing the vendor check from `FLAGGED` to `CLEARED`.
-5. See how Catalyst detects it: the web console shows a red tampered banner and names the broken block, a rerun from the console or CLI is refused, the runtime refuses to resume the instance, and the exported receipt fails offline verification when you make the same edit to it.
+5. See how Diagrid detects it: the Diagrid Console shows a red tampered banner and names the broken block, a rerun from the console or CLI is refused, the runtime refuses to resume the instance, and the exported receipt fails offline verification when you make the same edit to it.
 
 ## Prerequisites
 
-- A [Diagrid Catalyst](https://catalyst.diagrid.io) account.
-- The [Diagrid CLI](https://docs.diagrid.io/references/catalyst/catalyst-cli-intro/), logged in with `diagrid login`.
+- A [Diagrid](https://console.diagrid.io) account.
+- The [Diagrid CLI](https://docs.diagrid.io/references/diagrid/diagrid-cli-intro/), logged in with `diagrid login`.
 - [Go](https://go.dev/dl/) 1.26.4 or newer.
 - [Python](https://www.python.org/downloads/) 3.10 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/), which runs the tamper script and installs its one dependency for you.
 - An [OpenAI API key](https://platform.openai.com/api-keys) in `OPENAI_API_KEY`. The model writes the decision text.
@@ -35,19 +35,19 @@ Signing can only be enabled when the project is created. We bring our own workfl
 diagrid project create invoice-audit-byodb --enable-workflow-history-signing --deploy-managed-kv --deploy-managed-pubsub --wait --use
 ```
 
-## 2. Point Catalyst at Your Own Database
+## 2. Point Diagrid at Your Own Database
 
-Catalyst writes the signed workflow history into your Postgres database. That is what makes it possible to edit the history later.
+Diagrid writes the signed workflow history into your Postgres database. That is what makes it possible to edit the history later.
 
 ### Get your connection details
 
-You need a host, a user, a password, and a database name that Catalyst can connect to with `sslmode=require`. The host must resolve to an IPv4 address. Catalyst can't use IPv6-only endpoints, and the error in that case is `dial tcp [2600:...]:5432: network is unreachable`.
+You need a host, a user, a password, and a database name that Diagrid can connect to with `sslmode=require`. The host must resolve to an IPv4 address. Diagrid can't use IPv6-only endpoints, and the error in that case is `dial tcp [2600:...]:5432: network is unreachable`.
 
 > **Using Supabase?** Use the Session pooler connection string from *Project Settings -> Database -> Connection string*, not the direct `db.<ref>.supabase.co` host, which is IPv6-only. The pooler host looks like `aws-0-<region>.pooler.supabase.com` and the user is `postgres.<project-ref>`.
 
 ### Create the state store component
 
-Workflow state has to be stored somewhere. In this tutorial that is your Postgres database, and a state store component tells Catalyst how to connect to it.
+Workflow state has to be stored somewhere. In this tutorial that is your Postgres database, and a state store component tells Diagrid how to connect to it.
 
 Put the connection details in environment variables first. These are the standard Postgres variable names, and both the component command below and the tamper script read them. The password is entered at a masked prompt so it does not end up in your shell history. Make sure the echo line shows nothing empty. An empty variable produces a component that can't connect, and the error you get at runtime will not tell you that.
 
@@ -79,7 +79,7 @@ diagrid component create wf-store --type state.postgresql --metadata actorStateS
 
 The component shows `pending` until the agent exists in the next step, then changes to `ready` on its own.
 
-> **Note:** `actorStateStore=true` is required. Workflows run on Dapr's actor runtime, and without it Catalyst rejects the store with *"state store is not configured to use the actor runtime"*.
+> **Note:** `actorStateStore=true` is required. Workflows run on Dapr's actor runtime, and without it Diagrid rejects the store with *"state store is not configured to use the actor runtime"*.
 
 ## 3. Run the Agent
 
@@ -95,19 +95,19 @@ diagrid appid list --project invoice-audit-byodb
 diagrid component list --project invoice-audit-byodb
 ```
 
-Now run it. `INV-2026-0312` is a flagged vendor over the policy limit, and this is the run we'll tamper with. `INSTANCE_ID` sets the workflow instance ID so you know exactly what to open and export. `--skip-managed-workflow` tells the CLI not to enable Catalyst's managed workflow store, because `wf-store` already is the workflow store for this project. Without the flag you get *"managed workflows store cannot be enabled because workflows API is already enabled by wf-store"*.
+Now run it. `INV-2026-0312` is a flagged vendor over the policy limit, and this is the run we'll tamper with. `INSTANCE_ID` sets the workflow instance ID so you know exactly what to open and export. `--skip-managed-workflow` tells the CLI not to enable Diagrid's managed workflow store, because `wf-store` already is the workflow store for this project. Without the flag you get *"managed workflows store cannot be enabled because workflows API is already enabled by wf-store"*.
 
 bash/zsh:
 
 ```bash
-INSTANCE_ID=inv-0312-run1 INVOICE_ID=INV-2026-0312 diagrid dev run -f catalyst.yaml --project invoice-audit-byodb --skip-managed-workflow
+INSTANCE_ID=inv-0312-run1 INVOICE_ID=INV-2026-0312 diagrid dev run -f dev-invoice-approver.yaml --project invoice-audit-byodb --skip-managed-workflow
 ```
 
 PowerShell:
 
 ```powershell
 $env:INSTANCE_ID = "inv-0312-run1"; $env:INVOICE_ID = "INV-2026-0312"
-diagrid dev run -f catalyst.yaml --project invoice-audit-byodb --skip-managed-workflow
+diagrid dev run -f dev-invoice-approver.yaml --project invoice-audit-byodb --skip-managed-workflow
 ```
 
 The node trace prints and the run ends HELD:
@@ -125,13 +125,13 @@ Worker still connected - rerun or tamper now. Press Ctrl-C to stop.
 
 The app stays running after the run as a workflow worker, which step 5 needs. Leave this terminal running and do the next steps in a second one. Press Ctrl-C when you're done.
 
-Open the [Catalyst web console](https://catalyst.diagrid.io), go to **invoice-approver** and open the execution. You should see the **History verified** badge and every step signed:
+Open the [Diagrid Console](https://console.diagrid.io), go to **invoice-approver** and open the execution. You should see the **History verified** badge and every step signed:
 
 ![Verified execution - every step signed and green](docs/images/verified.png)
 
 ## 4. Tamper With the Database Directly
 
-Now edit the signed history directly in your Postgres database. You never created a table; Catalyst did, on first use. The `state.postgresql` component defaults to v1, which keeps one row per key in a table called `state` with a `jsonb` value column. Binary values are stored as a base64 JSON string, which is what the script decodes. The workflow history rows have keys like
+Now edit the signed history directly in your Postgres database. You never created a table; Diagrid did, on first use. The `state.postgresql` component defaults to v1, which keeps one row per key in a table called `state` with a `jsonb` value column. Binary values are stored as a base64 JSON string, which is what the script decodes. The workflow history rows have keys like
 
 ```
 invoice-approver||dapr.internal.prj-<id>.invoice-approver.workflow||inv-0312-run1||history-000007
@@ -169,16 +169,16 @@ target row: invoice-approver||dapr.internal.prj-<id>.invoice-approver.workflow||
   contains FLAGGED -> rewriting to CLEARED
 
 tampered invoice-approver||dapr.internal.prj-<id>.invoice-approver.workflow||inv-0312-run1||history-000007 in the database.
-now reload the execution in the Catalyst console to see it flagged.
+now reload the execution in the Diagrid Console to see it flagged.
 ```
 
-> If two projects share this database and both have an `inv-0312-run1`, the script refuses to guess. Narrow it with `CATALYST_PROJECT_ID=prj-<id>`, using the project id from the `grpc-prj...` URL the dev run prints.
+> If two projects share this database and both have an `inv-0312-run1`, the script refuses to guess. Narrow it with `DIAGRID_PROJECT_ID=prj-<id>`, using the project id from the `grpc-prj...` URL the dev run prints.
 
-## 5. Watch Catalyst Catch It
+## 5. Watch Diagrid Catch It
 
-Catalyst verifies a workflow's history every time it is loaded, so the change shows up as soon as the execution is opened again.
+Diagrid verifies a workflow's history every time it is loaded, so the change shows up as soon as the execution is opened again.
 
-**In the web console:** open the same execution again. The green badge is gone. There is a red **Workflow history tampered** banner, the count reads **15 of 18 events signed**, and block 2 is red:
+**In the Diagrid Console:** open the same execution again. The green badge is gone. There is a red **Workflow history tampered** banner, the count reads **15 of 18 events signed**, and block 2 is red:
 
 ![Tampered execution - red Workflow history tampered banner, 15 of 18 events signed](docs/images/tampered.png)
 
@@ -227,7 +227,7 @@ error: durable: schedule workflow: failed to start workflow: rpc error: code = U
 
 ![Agent runtime refusing to start on the tampered instance](docs/images/runtime-refused.png)
 
-`[6, 9)` is a half-open range: events 6, 7 and 8. The run produced 18 history events, and Catalyst signs them in blocks of three:
+`[6, 9)` is a half-open range: events 6, 7 and 8. The run produced 18 history events, and Diagrid signs them in blocks of three:
 
 | Block | Events | What's in it |
 |-------|--------|--------------|
@@ -242,7 +242,7 @@ You rewrote event 7, so the digest of block 2 no longer matches its signature an
 
 ## Bonus: Tamper With an Exported Receipt
 
-You don't need the database for this part. Export the signed archive, which is the receipt you would hand an auditor. It verifies offline against Diagrid's region CA, without access to Catalyst:
+You don't need the database for this part. Export the signed archive, which is the receipt you would hand an auditor. It verifies offline against Diagrid's region CA, without calling Diagrid:
 
 ```bash
 diagrid workflow archive export inv-0312-run1 -p invoice-audit-byodb -a invoice-approver --out receipt.json
