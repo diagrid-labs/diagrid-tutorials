@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-tamper_history.py - flip one signed workflow-history event so Catalyst shows
+tamper_history.py - flip one signed workflow-history event so Diagrid shows
 the run as tampered. Two modes:
 
-  DATABASE (default)  edit the Dapr state store DIRECTLY, behind Catalyst's
+  DATABASE (default)  edit the Dapr state store DIRECTLY, behind Diagrid's
                       back. Proves that even a write straight to your own
                       Postgres gets caught, because the row no longer matches
-                      the signature Catalyst recorded for it.
+                      the signature Diagrid recorded for it.
 
   ARCHIVE (--archive) edit an exported receipt (diagrid workflow archive
                       export) offline. No database needed. Proves the receipt
@@ -22,7 +22,7 @@ stops. Pass --apply to actually write.
   export PGHOST=... PGUSER=... PGDATABASE=postgres   # standard libpq vars
   read -s PGPASSWORD && export PGPASSWORD     # never hard-code this
   export INSTANCE_ID=inv-0312-run1               # only touch this instance's rows
-  export CATALYST_PROJECT_ID=prj-123           # only if two projects share the db
+  export DIAGRID_PROJECT_ID=prj-123           # only if two projects share the db
   uv run --with 'psycopg[binary]' python tamper_history.py            # dry run
   uv run --with 'psycopg[binary]' python tamper_history.py --apply     # write it
 
@@ -86,10 +86,10 @@ def tamper_database(apply):
     # database is never touched by mistake.
     instance = os.environ.get("INSTANCE_ID")
     pattern = f"%||{instance}||history-%" if instance else "%||history-%"
-    # Optional: the Catalyst project id (prj-NNN, printed by `diagrid dev run`
+    # Optional: the Diagrid project id (prj-NNN, printed by `diagrid dev run`
     # in the grpc URL) - needed only if two projects share this database AND
     # the same instance id.
-    project = os.environ.get("CATALYST_PROJECT_ID")
+    project = os.environ.get("DIAGRID_PROJECT_ID")
 
     with psycopg.connect(**conn_info) as conn, conn.cursor() as cur:
         cur.execute(
@@ -100,7 +100,7 @@ def tamper_database(apply):
             rows = [r for r in rows if f".{project}." in r[0]]
         if not rows:
             sys.exit(f"no history rows matched {pattern!r} - check the connection, "
-                     "table name, INSTANCE_ID or CATALYST_PROJECT_ID")
+                     "table name, INSTANCE_ID or DIAGRID_PROJECT_ID")
 
         # Refuse to guess if more than one workflow (project/instance) matched.
         prefixes = sorted({k.rsplit("||", 1)[0] for k, _ in rows})
@@ -108,7 +108,7 @@ def tamper_database(apply):
             print("more than one workflow matches - refusing to pick one:")
             for pfx in prefixes:
                 print(f"  {pfx}")
-            sys.exit("set INSTANCE_ID and/or CATALYST_PROJECT_ID=prj-<id> to narrow it down.")
+            sys.exit("set INSTANCE_ID and/or DIAGRID_PROJECT_ID=prj-<id> to narrow it down.")
 
         for key, value in rows:
             raw = base64.b64decode(value)
@@ -123,7 +123,7 @@ def tamper_database(apply):
             cur.execute("UPDATE state SET value = %s WHERE key = %s", (Jsonb(new_val), key))
             conn.commit()
             print(f"\ntampered {key} in the database.")
-            print("now reload the execution in the Catalyst console to see it flagged.")
+            print("now reload the execution in the Diagrid Console to see it flagged.")
             return
 
         print(f"no row still contained {OLD.decode()} - already tampered, or wrong run.")

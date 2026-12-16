@@ -1,6 +1,6 @@
-# Run on Diagrid Catalyst:
+# Run on Diagrid:
 #   export OPENAI_API_KEY=sk-...
-#   diagrid dev run -f catalyst.yaml --project invoice-audit-byodb --skip-managed-workflow
+#   diagrid dev run -f dev-invoice-approver.yaml --project invoice-audit-byodb --skip-managed-workflow
 version: 1
 common:
   logLevel: info

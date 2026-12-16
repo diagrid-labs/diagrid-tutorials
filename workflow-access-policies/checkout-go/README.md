@@ -1,6 +1,6 @@
-# checkout: Workflow Access Policies on Catalyst
+# checkout: Workflow Access Policies on Diagrid
 
-Three apps share one Catalyst project. Only one of them should be able to charge a card.
+Three apps share one Diagrid project. Only one of them should be able to charge a card.
 
 - **payments-service** (`payments-service/main.go`) hosts the `ChargeCard` activity and the `ChargeCustomer` workflow. It contains no authorization code.
 - **checkout** (`checkout/main.go`) runs `Checkout`: `fraud-check`, then a call to `ChargeCard` on payments-service.
@@ -36,8 +36,8 @@ flowchart LR
 
 ## Prerequisites
 
-- A [Diagrid Catalyst](https://catalyst.diagrid.io) account.
-- The [Diagrid CLI](https://docs.diagrid.io/references/catalyst/catalyst-cli-intro/), logged in with `diagrid login`.
+- A [Diagrid](https://console.diagrid.io) account.
+- The [Diagrid CLI](https://docs.diagrid.io/references/diagrid/diagrid-cli-intro/), logged in with `diagrid login`.
 - [Go](https://go.dev/dl/) 1.26.10 or newer.
 
 ## 1. Create a Project
@@ -55,10 +55,10 @@ Build the three apps and start them:
 ```bash
 cd workflow-access-policies/checkout-go
 go build -o bin/ ./...
-diagrid dev run -f catalyst.yaml --project demo-wf-acl --skip-managed-pubsub --skip-managed-kv
+diagrid dev run -f dev-checkout.yaml --project demo-wf-acl --skip-managed-pubsub --skip-managed-kv
 ```
 
-`diagrid dev run` reads `catalyst.yaml`, creates an App ID in the project for each app (`checkout`, `payments-service`, `rewards`), and runs the three processes on your machine. Each app connects to its Dapr sidecar in Catalyst, so the workflows run locally and Catalyst stores their state, routes cross-app calls, and enforces access policies.
+`diagrid dev run` reads `dev-checkout.yaml`, creates an App ID in the project for each app (`checkout`, `payments-service`, `rewards`), and runs the three processes on your machine. Each app connects to its Dapr sidecar in Diagrid, so the workflows run locally and Diagrid stores their state, routes cross-app calls, and enforces access policies.
 
 Wait until all three apps print `ready`:
 
@@ -98,9 +98,9 @@ diagrid workflow start Checkout --id checkout --instance-id order-001 -p demo-wf
   -d '{"orderId":"ORDER-001","customer":"ACME-4242","amount":250000}'
 ```
 
-The fraud check passes, but the workflow fails at `ChargeCard` and nothing prints in payments-service. Open the `order-001` execution in the [Catalyst web console](https://catalyst.diagrid.io) and select `ChargeCard`:
+The fraud check passes, but the workflow fails at `ChargeCard` and nothing prints in payments-service. Open the `order-001` execution in the [Diagrid Console](https://console.diagrid.io) and select `ChargeCard`:
 
-![order-001 in the Catalyst console - fraud-check succeeds, ChargeCard fails with access denied by workflow access policy, history integrity Verified](docs/images/access-denied.png)
+![order-001 in the Diagrid Console - fraud-check succeeds, ChargeCard fails with access denied by workflow access policy, history integrity Verified](docs/images/access-denied.png)
 
 Or from the CLI:
 
@@ -191,7 +191,7 @@ Dapr 1.19 adds `requires` to a rule, and `policy.yaml` includes it commented out
 
 With this rule, `Checkout` still charges the card and `CheckoutExpress` is denied.
 
-> **Note:** `requires` is available in open source Dapr 1.19 and is coming soon to Catalyst. Until then, it stays commented out in `policy.yaml`.
+> **Note:** `requires` is available in open source Dapr 1.19 and is coming soon to Diagrid. Until then, it stays commented out in `policy.yaml`.
 
 ## Clean Up
 
